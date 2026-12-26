@@ -1,8 +1,8 @@
-# MeuBolso 1.5
+# MeuBolso 1.6
 
 Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-[Baixar o MeuBolso 1.5 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.5.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.5)
+[Baixar o MeuBolso 1.6 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.6.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.6)
 
 ## Como abrir
 
@@ -26,6 +26,25 @@ Em **Lançamento rápido**, digite o valor e toque na categoria. **O toque já s
 **Como o Enter escolhe a categoria?** Primeiro, usa a sugestão do texto. Sem sugestão, usa a última categoria do tipo selecionado. Se não houver nenhuma das duas, o app pede que você escolha uma categoria. Para ignorar uma sugestão, toque diretamente na categoria desejada.
 
 Use as setas para mudar de mês. O saldo é a soma das receitas menos as despesas do mês exibido. Ele não acumula o saldo anterior.
+
+## Como registrar uma compra parcelada
+
+1. Abra **+ Novo lançamento** ou **+ detalhes**. Selecione **Despesa** e deixe **Repetir todo mês** desmarcado.
+2. Informe o valor, a categoria e a data da primeira parcela.
+3. Em **Parcelas**, escolha de 2 a 48. Deixe em 1 para uma despesa à vista.
+4. Escolha o que o valor representa, confira a prévia e toque em **Salvar lançamento**.
+
+| Se você digitar R$ 100,00 em 3 vezes | Parcelas | Total da compra |
+| --- | --- | --- |
+| **Total da compra** (padrão) | R$ 33,34 + R$ 33,33 + R$ 33,33 | R$ 100,00 |
+| **Valor de cada parcela** | 3 × R$ 100,00 | R$ 300,00 |
+
+O app distribui os centavos restantes pelas primeiras parcelas e cria todas de uma vez. Use as setas para conferir os próximos meses. A marca **2/3** ao lado da categoria indica a segunda de três parcelas.
+
+Se o dia escolhido não existir em um mês, a parcela cai no último dia daquele mês. A próxima volta ao dia original quando possível. Uma compra em quatro vezes iniciada em 31/01/2027 vence em 31/01, 28/02, 31/03 e 30/04.
+
+- Para corrigir ou excluir **uma parcela**, use **Editar** ou **Excluir** na lista. As demais continuam iguais.
+- Para apagar **a compra inteira**, abra **Editar** em uma das parcelas, toque em **Excluir todas as parcelas** e confirme. **Essa exclusão não pode ser desfeita.**
 
 ## Como buscar lançamentos
 
@@ -54,7 +73,7 @@ Em **Categorias**, escolha o tipo e selecione **Nova categoria** ou um nome exis
 
 Em **+ Novo lançamento**, marque **Repetir todo mês**. A data define o mês inicial. Escolha o dia da repetição e salve. Se escolher o dia 31, por exemplo, em abril o lançamento ficará no dia 30.
 
-O app gera o lançamento do mês atual ao abrir e preenche os meses anteriores quando você os visita, a partir do início da regra. Não gera lançamentos de meses futuros.
+O app gera o lançamento do mês atual ao abrir e preenche os meses anteriores quando você os visita, a partir do início da regra. As regras recorrentes só geram lançamentos até o mês atual.
 
 - Em **Lançamentos**, editar ou excluir afeta apenas aquela ocorrência.
 - Em **Recorrentes**, editar a regra altera as próximas ocorrências e a do mês atual, se ela ainda não tiver sido editada manualmente. Excluir a regra mantém os lançamentos já gerados.
@@ -69,9 +88,9 @@ Os dados ficam no navegador, sem sincronização automática. Limpar os dados do
 | **Importar backup** | Para restaurar o JSON neste aparelho ou levar os dados para outro. |
 | **Exportar CSV** | Para consultar os lançamentos de todos os meses em uma planilha. O MeuBolso não importa CSV. |
 
-A versão 1.5 exporta o formato JSON 2 e aceita os formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
+O MeuBolso 1.6 preserva as parcelas no backup JSON de formato 2 e aceita backups antigos dos formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
 
-Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.5 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.6 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
 
 **Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
 
