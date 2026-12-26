@@ -1,37 +1,65 @@
-# MeuBolso 1.2
+# MeuBolso 1.3
 
-Controle mensal de receitas e despesas em reais. Feito com HTML, CSS e JavaScript, sem bibliotecas externas.
+Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-## Primeiro uso
+[Baixar o MeuBolso 1.3 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.3.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.3)
 
-1. Se baixou o ZIP, escolha **Extrair tudo**. Guarde a pasta em um lugar fixo.
-2. Abra **index.html** com dois cliques em um navegador atualizado, fora do modo privado.
-3. Clique em **Novo lançamento**. Selecione **Receita**, escreva Salário, digite valor desejado e escolha a categoria Salário. Confira a data e salve.
-4. Cadastre uma **Despesa** escolhendo a categoria desejado, no valor desejado.
-5. Confira seu saldo e o gráfico. Recarregue a página para conferir a gravação.
+## Como abrir
 
-Use as setas para navegar entre meses. O saldo considera apenas o mês selecionado, sem acumular meses anteriores. Editar permite corrigir a data e mover um lançamento para outro mês. O botão no topo alterna o tema.
+1. Baixe o ZIP e extraia a pasta. No Windows, clique com o botão direito no ZIP e escolha **Extrair tudo**.
+2. Guarde a pasta em um local fixo e abra `index.html` com dois cliques.
+3. Volte a usar esse mesmo arquivo, navegador e perfil. Evite a navegação privada.
 
-## Lançamento rápido
+**Já usa uma versão anterior?** [Veja como atualizar sem mudar o caminho do arquivo](#como-atualizar).
 
-Digite 25 e toque em Alimentação para registrar uma despesa de hoje. Para receber, selecione Receita antes de tocar na categoria. A categoria destacada é a última usada nesse tipo e pode ser repetida com Enter. Digite também textos como "uber 18" ou "mercado 45,90" e toque na categoria desejada. Use **+ detalhes** para ajustar a data ou descrição antes de salvar.
+## Como registrar uma despesa ou receita
 
-## Recorrentes
+Em **Lançamento rápido**, digite o valor e toque na categoria. **O toque já salva o lançamento com a data de hoje**, mesmo se você estiver consultando outro mês. Para registrar uma entrada de dinheiro, selecione **Receita** antes de tocar na categoria.
 
-Em **Novo lançamento**, marque **Repetir todo mês**. A data define o mês inicial. Escolha o dia desejado, de 1 a 31. Ao abrir o app ou visitar um mês desde o início da regra até o mês atual, o app cria a ocorrência daquele mês. Se faltar o dia, usa o último do mês. Meses intermediários são preenchidos quando visitados.
+| Para registrar | O que fazer |
+| --- | --- |
+| Uma compra | Selecione **Despesa**, digite o valor e toque em **Alimentação** ou na categoria desejada. |
+| Uma corrida de R$ 18,00 | Em **Despesa**, digite `uber 18` e pressione **Enter**. A sugestão será **Transporte**. |
+| Um salário | Selecione **Receita**, digite o valor recebido e toque em **Salário**. |
+| Um gasto de outro dia | Digite o valor, abra **+ detalhes**, ajuste a data e confira a categoria antes de salvar. |
 
-Editar ou excluir uma ocorrência afeta apenas aquele lançamento. Em **Recorrentes**, editar a regra atualiza a ocorrência do mês atual que não tenha sido alterada manualmente e as próximas gerações. Excluir a regra mantém o histórico gerado.
+**Como o Enter escolhe a categoria?** Primeiro, usa a sugestão do texto. Sem sugestão, usa a última categoria do tipo selecionado. Se não houver nenhuma das duas, o app pede que você escolha uma categoria. Para ignorar uma sugestão, toque diretamente na categoria desejada.
 
-## Atualizar da versão 1.0
+Use as setas para mudar de mês. O saldo é a soma das receitas menos as despesas do mês exibido. Ele não acumula o saldo anterior.
 
-Exporte o CSV por precaução e feche a aba antiga. Substitua o index.html no mesmo caminho e use o mesmo perfil do navegador. A primeira gravação converte o histórico automaticamente. A versão antiga não lê o novo formato.
+## Como corrigir ou desfazer
 
-## Privacidade
+- Use **Editar** para ajustar um lançamento. Se mudar o mês da data, o lançamento passa para a lista daquele mês.
+- **Excluir** remove o item imediatamente. Você tem cerca de **6 segundos** para tocar em **Desfazer**. Se excluir dois itens em sequência, só poderá desfazer a última exclusão.
 
-Os dados ficam no armazenamento local do navegador, sem senha ou sincronização. Use o mesmo navegador, perfil e caminho do arquivo. Mover ou renomear o arquivo, limpar dados ou usar navegação privada pode causar perda de acesso aos lançamentos. O comportamento do armazenamento em arquivos locais varia entre navegadores. Use uma aba por vez.
+## Como repetir um lançamento todo mês
 
-**Exportar CSV** salva todos os meses para consulta em planilha. O aplicativo ainda não importa CSV. Guarde o arquivo em local privado e fora do repositório. Nunca publique seus dados financeiros.
+Em **+ Novo lançamento**, marque **Repetir todo mês**. A data define o mês inicial. Escolha o dia da repetição e salve. Se escolher o dia 31, por exemplo, em abril o lançamento ficará no dia 30.
 
-## Onde estudar o código
+O app gera o lançamento do mês atual ao abrir e preenche os meses anteriores quando você os visita, a partir do início da regra. Não gera lançamentos de meses futuros.
 
-Abra index.html em um editor de texto. A seção style controla a aparência, main organiza a página e script contém a lógica. A função summary calcula os totais em centavos. A função draw atualiza o painel.
+- Em **Lançamentos**, editar ou excluir afeta apenas aquela ocorrência.
+- Em **Recorrentes**, editar a regra altera as próximas ocorrências e a do mês atual, se ela ainda não tiver sido editada manualmente. Excluir a regra mantém os lançamentos já gerados.
+
+## Backup e troca de aparelho
+
+Os dados ficam no navegador, sem sincronização automática. Limpar os dados do navegador ou mudar o arquivo de lugar pode fazer o histórico deixar de aparecer.
+
+| Botão no rodapé | Quando usar |
+| --- | --- |
+| **Exportar backup** | Para guardar um arquivo JSON com lançamentos, regras e últimas categorias usadas. |
+| **Importar backup** | Para restaurar o JSON neste aparelho ou levar os dados para outro. |
+| **Exportar CSV** | Para consultar os lançamentos de todos os meses em uma planilha. O MeuBolso não importa CSV. |
+
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.3 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+
+**Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
+
+## Como atualizar
+
+1. Na versão antiga, use **Exportar backup** se disponível. Se houver apenas **Exportar CSV**, guarde a planilha para consulta.
+2. Feche a aba antiga. Extraia o ZIP da nova versão em uma pasta separada.
+3. Copie apenas o novo `index.html` para a pasta original, substituindo o antigo sem alterar o nome.
+4. Abra o arquivo no mesmo navegador e perfil. Confira o histórico e faça um backup JSON.
+
+Se você veio da versão 1.0, a primeira gravação converte os dados automaticamente. Depois disso, a versão 1.0 não consegue ler o novo formato.
