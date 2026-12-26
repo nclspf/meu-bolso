@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MeuBolso • Resumo mensal</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f5f6f1;--card:white;--ink:#172f2b;--soft:#586d69;--line:#e2e8e3;--green:#08795c;--red:#b54132;color-scheme:light}
+:root.dark{--bg:#101a19;--card:#1a2927;--ink:#edf5ef;--soft:#aec1bb;--line:#344744;--green:#76dfbd;--red:#ff998c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui}
+main{max-width:1070px;margin:auto;padding:0 5% 40px}
+header,nav,.row,.item{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:23px 0;border-bottom:1px solid var(--line)}
+strong{font-size:23px;letter-spacing:-1px}
+.logo{background:#134d40;color:#d4fa87;border-radius:12px;padding:5px 10px;margin-right:7px}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--card);padding:10px 13px;border-radius:12px;min-width:0}
+button{cursor:pointer;font-weight:600}
+button:hover{filter:brightness(.92)}
+.primary{background:#195846;color:white;border:0;padding:13px 19px}
+nav{margin:32px 0 20px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{font-size:29px;letter-spacing:-1px}h2{font-size:18px}
+small,label,footer,p{color:var(--soft);font-size:14px}
+.grid{display:grid;grid-template-columns: 1.4fr 1fr;gap:18px;margin-top:18px}
+section,dialog{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px;color:inherit;min-width:0}
+.balance{background:radial-gradient(circle at 105% -40%,#40896c,transparent 55%),#123f36;color:white}
+.balance small{color:#d2e6de}.balance b{display:block;font-size:clamp(24px,4vw,41px);letter-spacing:-1px;color:#dbfa94;margin:5px 0 22px}
+.balance .row{justify-content:start;gap:12%;border-top:1px solid #ffffff33;padding-top:16px;flex-wrap:wrap}
+.balance span{display:block;font-size:19px;font-weight:600}
+.chart{display:grid;grid-template-columns:36% 1fr;align-items:center;gap:18px;margin-top:24px}
+#ring{aspect-ratio:1;border-radius:100%;display:grid;place-items:center;background:var(--line)}
+#ring:after{content:"";width:68%;height:68%;border-radius:50%;background:var(--card)}
+#legend{font-size:13px}#legend div{margin:5px 0;overflow-wrap:anywhere}
+i{display:inline-block;width:10px;height:10px;border-radius:4px;margin-right:6px}
+.item{border-top:1px solid var(--line);padding:14px 0;flex-wrap:wrap}
+.item div{flex:1;min-width:100px;overflow-wrap:anywhere}
+.item small{display:block}.in{color:var(--green)}.out{color:var(--red)}
+#list{margin-top:18px}#list p{text-align:center;padding:30px 0}
+footer{margin-top:20px}dialog{width:min(420px,94vw)}dialog::backdrop{background:#031c1999}
+label{display:grid;gap:5px;margin:14px 0}form .primary{width:100%}
+@media(max-width:760px){.grid{grid-template-columns:1fr}section{padding:18px}nav{margin-top:20px}h1{font-size:24px}.chart{grid-template-columns:30% 1fr}.item button{padding:7px}.item{gap:7px}.item div{flex-basis:100%}footer.row{flex-wrap:wrap}}
+</style>
+<main>
+<header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
+<nav><h1>Resumo mensal</h1><div class="row"><button id="prev" aria-label="Mês anterior">‹</button><b id="month"></b><button id="next" aria-label="Próximo mês">›</button></div></nav>
+<div class="grid">
+<section class="balance"><small>Saldo do mês</small><b id="net"></b><div class="row"><div><small>↗ Receitas</small><span id="income"></span></div><div><small>↘ Despesas</small><span id="cost"></span></div></div></section>
+<section><h2>Gastos por categoria</h2><div class="chart"><div id="ring"></div><div id="legend"></div></div></section>
+</div>
+<section style="margin-top:18px"><div class="row"><h2>Lançamentos</h2><button class="primary" id="add">＋ Novo lançamento</button></div><div id="list"></div></section>
+<footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><button id="backup">Exportar CSV</button></footer>
+</main>
+<dialog id="modal"><form id="entry">
+<div class="row"><h2 id="title">Novo lançamento</h2><button type="button" id="close" aria-label="Fechar">×</button></div>
+<label>Tipo<select id="kind"><option value="out">Despesa</option><option value="in">Receita</option></select></label>
+<label>Descrição<input id="name" maxlength="80" required pattern=".*\S.*" placeholder="Ex. Mercado"></label>
+<label>Valor em reais<input id="amount" required inputmode="decimal" placeholder="0,00" pattern="[0-9]{1,9}([.,][0-9]{1,2})?" title="Exemplo — 1250,50 sem separador de milhar"></label>
+<label>Categoria<select id="cat"></select></label>
+<label>Data<input type="date" id="day" min="1000-01-01" max="9999-12-31" required></label>
+<button class="primary">Salvar lançamento</button>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const key='meubolso.v1'
+const groups={out:['Alimentação','Moradia','Transporte','Saúde','Lazer','Educação','Outros'],in:['Salário','Freelance','Investimentos','Outros']}
+const colors=['#41b893','#efa158','#7b8ce5','#e67383','#be8de3','#a7be52','#8b9eaa']
+const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const now=new Date()
+const today=new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+let month=today.slice(0,7), rows=[], edit=-1, dark=false
+try{
+ dark=localStorage.getItem(key+'.dark')==='true'
+ rows=JSON.parse(localStorage.getItem(key)||'[]')
+ if(!Array.isArray(rows)) throw Error()
+}catch{
+ rows=[]
+ $('status').textContent='Armazenamento indisponível. Abra em outro navegador.'
+ $('add').disabled=true
+}
+function theme(){
+ document.documentElement.classList.toggle('dark',dark)
+ $('theme').textContent=dark?'☀ Claro':'☾ Escuro'
+}
+theme()
+$('theme').onclick=()=>{dark=!dark;theme();try{localStorage.setItem(key+'.dark',dark)}catch{}}
+function save(data){
+ try{localStorage.setItem(key,JSON.stringify(data))}
+ catch{alert('Não foi possível salvar. Verifique o espaço e as permissões do navegador.');return false}
+ rows=data
+ return true
+}
+function summary(data,m){
+ let income=0,cost=0,totals={}
+ for(const r of data.filter(r=>r.date.slice(0,7)===m)){
+  if(r.kind==='in')income+=r.value
+  else{cost+=r.value;totals[r.cat]=(totals[r.cat]||0)+r.value}
+ }
+ return {income,cost,net:income-cost,totals}
+}
+function element(tag,text){
+ const el=document.createElement(tag)
+ el.textContent=text
+ return el
+}
+function draw(){
+ const date=new Date(month+'-01T12:00:00')
+ $('month').textContent=date.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})
+ $('prev').disabled=month==='1000-01'
+ $('next').disabled=month==='9999-12'
+ const s=summary(rows,month)
+ for(const k of ['income','cost','net'])$(k).textContent=money(s[k])
+ $('legend').replaceChildren()
+ let start=0,stops=[]
+ for(const [cat,value] of Object.entries(s.totals).sort((a,b)=>b[1]-a[1])){
+  const color=colors[groups.out.indexOf(cat)]
+  const end=start+value/s.cost*100
+  stops.push(color+' '+start+'% '+end+'%')
+  start=end
+  const line=element('div',cat+' · '+money(value)), dot=element('i','')
+  dot.style.background=color
+  line.prepend(dot)
+  $('legend').append(line)
+ }
+ $('ring').style.background=s.cost?'conic-gradient('+stops.join(',')+')':'var(--line)'
+ if(!s.cost)$('legend').textContent='Suas despesas aparecerão aqui.'
+ const list=$('list')
+ list.replaceChildren()
+ rows.map((r,i)=>({...r,i})).filter(r=>r.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i).forEach(r=>{
+  const item=element('div',''),info=element('div',r.name),value=element('b',(r.kind==='in'?'+ ':'− ')+money(r.value))
+  item.className='item'
+  info.append(element('small',r.date.split('-').reverse().join('/')+' · '+r.cat))
+  value.className=r.kind
+  const change=element('button','Editar'),remove=element('button','Excluir')
+  change.onclick=()=>openEntry(r.i)
+  remove.onclick=()=>{if(confirm('Excluir '+r.name+'?')&&save(rows.filter((_,i)=>i!==r.i)))draw()}
+  item.append(info,value,change,remove)
+  list.append(item)
+ })
+ if(!list.children.length)list.append(element('p','Nenhum lançamento neste mês. Comece com uma receita ou despesa.'))
+}
+function move(n){
+ const d=new Date(month+'-01T12:00:00')
+ d.setMonth(d.getMonth()+n)
+ month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')
+ draw()
+}
+$('prev').onclick=()=>move(-1)
+$('next').onclick=()=>move(1)
+function categories(){
+ $('cat').replaceChildren(...groups[$('kind').value].map(c=>new Option(c,c)))
+}
+$('kind').onchange=categories
+function openEntry(i){
+ edit=i
+ const r=rows[i]
+ $('title').textContent=r?'Editar lançamento':'Novo lançamento'
+ $('kind').value=r?.kind||'out'
+ categories()
+ if(r)$('cat').value=r.cat
+ $('name').value=r?.name||''
+ $('amount').value=r?(r.value/100).toFixed(2).replace('.',','):''
+ $('day').value=r?.date||(today.startsWith(month)?today:month+'-01')
+ $('modal').showModal()
+}
+$('add').onclick=()=>openEntry(-1)
+$('close').onclick=()=>$('modal').close()
+function cents(str){return Math.round(Number(str.replace(',','.'))*100)}
+$('entry').onsubmit=e=>{
+ e.preventDefault()
+ const value=cents($('amount').value)
+ if(!(value>0))return alert('Digite um valor maior que zero.')
+ const data=rows.slice()
+ const date=$('day').value
+ data[edit<0?data.length:edit]={date,value,name:$('name').value.trim(),kind:$('kind').value,cat:$('cat').value}
+ if(save(data)){month=date.slice(0,7);$('modal').close();draw()}
+}
+$('backup').onclick=()=>{
+ if(!rows.length)return alert('Ainda não há lançamentos para exportar.')
+ const lines=rows.map(r=>[r.date,r.kind==='in'?'Receita':'Despesa',r.cat,/^[=+@-]/.test(r.name)?"'"+r.name:r.name,(r.value/100).toFixed(2).replace('.',',')].map(x=>'"'+x.replaceAll('"','""')+'"').join(';'))
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob(['\ufeffData;Tipo;Categoria;Descrição;Valor\r\n'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ a.download='meubolso.csv'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+draw()
+</script>
+</html>
