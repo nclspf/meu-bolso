@@ -102,6 +102,8 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 #goalCat{max-width:100%}
 #goalError{margin-top:8px}
 #chips button,#feedback,#legend{overflow-wrap:anywhere;max-width:100%}
+#planPreview{margin:8px 0;overflow-wrap:anywhere}
+#deletePlan{width:100%;margin-top:10px;color:var(--red)}
 </style>
 <main>
 <header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
@@ -171,9 +173,14 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 <label>Valor em reais<input id="amount" required inputmode="decimal" placeholder="0,00"></label>
 <label>Categoria<select id="cat"></select></label>
 <label>Data<input type="date" id="day" min="1000-01-01" max="9999-12-31" required></label>
+<label id="partsLabel" hidden>Parcelas<input id="parts" type="number" inputmode="numeric" required min="1" max="48" step="1" value="1" aria-describedby="planPreview"></label>
+<label id="basisLabel" hidden>O valor informado é:
+<select id="basis"><option value="total">Total da compra</option><option value="each">Valor de cada parcela</option></select></label>
+<p role="status" id="planPreview" hidden></p>
 <label class="check" id="repeatLabel"><input type="checkbox" id="repeat"> Repetir todo mês</label>
 <label id="dayLabel" hidden>Dia do mês<input type="number" id="number" min="1" max="31" required inputmode="numeric"><small>Começa no mês da data escolhida. Em meses mais curtos, usamos o último dia.</small></label>
 <button class="primary" id="submit">Salvar lançamento</button>
+<button type="button" id="deletePlan" hidden></button>
 </form></dialog>
 <script>
 const $=id=>document.getElementById(id)
@@ -523,7 +530,7 @@ function renderList(){
  matches.slice(0,300).forEach(r=>{
   const item=element('div',''),info=element('div',r.name||r.cat),value=element('b',(r.kind==='in'?'+ ':'− ')+money(r.value))
   item.className='item'
-  info.append(element('small',r.date.split('-').reverse().join('/')+' · '+r.cat+(r.rule?' · ↻ Recorrente':'')))
+  info.append(element('small',r.date.split('-').reverse().join('/')+' · '+r.cat+(r.plan?' · '+r.n+'/'+r.of:r.rule?' · ↻ Recorrente':'')))
   value.className=r.kind
   const change=element('button','Editar'),remove=element('button','Excluir')
   change.onclick=()=>openEntry(r.i)
@@ -551,7 +558,7 @@ $('next').onclick=()=>move(1)
 function categories(){
  $('cat').replaceChildren(...groups[$('kind').value].map(c=>new Option(c,c)))
 }
-$('kind').onchange=categories
+$('kind').onchange=()=>{categories();updateParts()}
 function cents(raw){
  const s=raw.trim()
  if(!/^(?:\d{1,9}|\d{1,3}(?:\.\d{3}){1,2})(?:,\d{1,2})?$/.test(s)&&!/^\d{1,9}\.\d{1,2}$/.test(s))return 0
@@ -608,10 +615,10 @@ function launch(cat){
  const date=today()
  if(save([...rows,{name,value,kind,date,cat}],rules,{...last,[kind]:cat}))finishQuick(date,kind,cat)
 }
-function finishQuick(date,type,cat){
+function finishQuick(date,type,cat,auto=true){
  month=date.slice(0,7)
  quick.value=''
- draw()
+ draw(auto)
  quick.focus({preventScroll:true})
  let message='Lançado ✓'
  if(type==='out'&&Object.hasOwn(goals,cat)){
@@ -632,10 +639,55 @@ for(const type of ['in','out'])$(type).onclick=()=>{
  chips()
 }
 let edit=-1,mode='',editingRule=null
+function partDate(date,offset){
+ const [year,month,day]=date.split('-').map(Number)
+ const first=new Date(Date.UTC(year,month-1+offset,1))
+ if(first.getUTCFullYear()>9999)return null
+ const lastDay=new Date(Date.UTC(year,month+offset,0)).getUTCDate()
+ first.setUTCDate(Math.min(day,lastDay))
+ return first.toISOString().slice(0,10)
+}
+function updateParts(){
+ const available=edit<0&&!editingRule&&mode!=='newRule'&&$('kind').value==='out'&&!$('repeat').checked
+ const input=$('parts'),preview=$('planPreview')
+ input.disabled=$('partsLabel').hidden=!available
+ const of=available?input.valueAsNumber:1
+ $('repeat').disabled=of>=2
+ $('basis').disabled=$('basisLabel').hidden=!(of>=2&&of<=48&&Number.isInteger(of))
+ preview.hidden=of===1
+ preview.textContent=''
+ if(of===1)return {of}
+ const amount=cents($('amount').value),date=$('day').value
+ const total=$('basis').value==='each'?amount*of:amount
+ let error=''
+ if(!Number.isInteger(of)||of<1||of>48)error='Informe de 1 a 48 parcelas inteiras.'
+ else if(!amount)error='Informe um valor positivo.'
+ else if(total<of)error='Cada parcela precisa ter pelo menos R$ 0,01.'
+ else if(!date||!$('day').validity.valid)error='Informe uma data válida.'
+ else if(!partDate(date,of-1))error='A última parcela deve vencer até dezembro de 9999.'
+ preview.classList.toggle('out',!!error)
+ if(error){preview.textContent=error;return null}
+ const base=Math.floor(total/of),extra=total%of
+ preview.textContent=(extra?extra+'x de '+money(base+1)+' + ':'')+(of-extra)+'x de '+money(base)+' · total '+money(total)
+ return {of,base,extra}
+}
+for(const field of ['parts','amount','day','basis'])$(field).oninput=updateParts
+$('deletePlan').onclick=()=>{
+ const plan=rows[edit]?.plan
+ if(!plan)return
+ const kept=rows.filter(r=>r.plan!==plan)
+ if(!confirm('Excluir todas as parcelas desta compra ('+(rows.length-kept.length)+')? Esta ação não pode ser desfeita.'))return
+ clearUndo()
+ if(save(kept)){
+  $('modal').close()
+  draw()
+ }
+}
 function repeatFields(){
  const on=$('repeat').checked
  $('dayLabel').hidden=!on
  $('number').disabled=!on
+ updateParts()
 }
 $('repeat').onchange=repeatFields
 $('day').onchange=()=>{if($('day').value)$('number').value=Number($('day').value.slice(-2))}
@@ -655,7 +707,12 @@ function openEntry(i,source='',rule=null){
  $('amount').value=value?(value/100).toFixed(2).replace('.',','):''
  $('day').value=rule?rule.start+'-01':r?.date||(detail||today().startsWith(month)?today():month+'-01')
  $('day').parentElement.hidden=!!rule
- $('repeatLabel').hidden=!!rule||!!r?.rule
+ $('parts').value='1'
+ $('basis').value='total'
+ $('kind').disabled=!!r?.plan
+ $('deletePlan').hidden=!r?.plan
+ if(r?.plan)$('deletePlan').textContent='Excluir todas as parcelas ('+rows.filter(x=>x.plan===r.plan).length+')'
+ $('repeatLabel').hidden=!!rule||!!r?.rule||!!r?.plan
  $('repeat').checked=!!rule||source==='newRule'
  $('number').value=rule?.day||Number($('day').value.slice(-2))
  repeatFields()
@@ -672,7 +729,14 @@ $('entry').onsubmit=e=>{
  const data=rows.slice(),next=rules.slice(),date=$('day').value
  const fields={value,name:$('name').value.trim(),kind:$('kind').value,cat:$('cat').value}
  const start=date.slice(0,7),current=today().slice(0,7)
- if($('repeat').checked){
+ const split=updateParts()
+ if(!split){$('parts').focus();return}
+ if(split.of>1){
+  const plan=crypto.randomUUID?.()||crypto.getRandomValues(new Uint32Array(4)).join('-')
+  for(let i=0;i<split.of;i++){
+   data.push({...fields,plan,n:i+1,of:split.of,date:partDate(date,i),value:split.base+(i<split.extra?1:0)})
+  }
+ }else if($('repeat').checked){
   const rule={id:editingRule?.id||crypto.randomUUID(),start,skip:[],...editingRule,...fields,day:Number($('number').value)}
   if(editingRule){
    next[next.indexOf(editingRule)]=rule
@@ -691,10 +755,10 @@ $('entry').onsubmit=e=>{
  const recent=editingRule?last:{...last,[fields.kind]:fields.cat}
  if(!save(data,next,recent))return
  $('modal').close()
- if(mode==='quick'&&(!$('repeat').checked||start<=current)){finishQuick(date,fields.kind,fields.cat);return}
+ if(mode==='quick'&&(!$('repeat').checked||start<=current)){finishQuick(date,fields.kind,fields.cat,split.of===1);return}
  if(mode==='quick')quick.value=''
  if(!editingRule)month=start
- draw()
+ draw(split.of===1)
  if($('repeat').checked&&start>current){
   $('rules').parentElement.open=true
   feedback('Regra salva. O lançamento aparecerá no mês de início.')
@@ -723,7 +787,7 @@ function validBackup(b){
   Number.isSafeInteger(r.value)&&r.value>0
  if(!Array.isArray(b.rows)||!Array.isArray(b.rules)||!object(b.last))return false
  if(!Object.entries(b.last).every(([k,c])=>category(k,c)))return false
- const ids=new Set(),cycles=new Set()
+ const ids=new Set(),cycles=new Set(),plans=new Map()
  for(const rule of b.rules){
   if(!fields(rule)||!id(rule.id)||ids.has(rule.id)||!validMonth(rule.start)||
    !Number.isInteger(rule.day)||rule.day<1||rule.day>31||
@@ -733,6 +797,14 @@ function validBackup(b){
  }
  for(const r of b.rows){
   if(!fields(r)||!validDate(r.date))return false
+  if('plan' in r||'n' in r||'of' in r){
+   if(!id(r.plan)||!Number.isInteger(r.n)||!Number.isInteger(r.of)||r.n<1||r.n>r.of||r.of>48||
+    'rule' in r||'cycle' in r||'custom' in r)return false
+   const group=plans.get(r.plan)||{of:r.of,seen:new Set()}
+   if(group.of!==r.of||group.seen.has(r.n))return false
+   group.seen.add(r.n)
+   plans.set(r.plan,group)
+  }
   if('rule' in r||'cycle' in r||'custom' in r){
    // Uma ocorrência pode sobreviver à exclusão de sua regra.
    if(!id(r.rule)||!validMonth(r.cycle)||('custom' in r&&typeof r.custom!=='boolean'))return false
