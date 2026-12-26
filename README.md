@@ -1,8 +1,8 @@
-# MeuBolso 1.7
+# MeuBolso 1.8
 
 Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-[Baixar o MeuBolso 1.7 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.7.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.7)
+[Baixar o MeuBolso 1.8 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.8.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.8)
 
 ## Como abrir
 
@@ -28,6 +28,22 @@ Em **Lançamento rápido**, digite o valor e toque na categoria. **O toque já s
 **Como o Enter escolhe a categoria?** Primeiro, usa a sugestão do texto. Sem sugestão, usa a última categoria do tipo selecionado. Se não houver nenhuma das duas, o app pede que você escolha uma categoria. Para ignorar uma sugestão, toque diretamente na categoria desejada.
 
 Use as setas para mudar de mês. O saldo é a soma das receitas menos as despesas do mês exibido. Ele não acumula o saldo anterior.
+
+## Como ler os gráficos
+
+Em **Gastos por categoria**, escolha **Rosca** ou **Barras**. O navegador lembra sua escolha. As duas visualizações mostram as despesas do mês selecionado, mesmo quando você filtra a lista de lançamentos.
+
+- **Rosca** — o centro mostra o gasto total. Passe o mouse ou use Tab na legenda para consultar uma categoria. Toque na linha ou na fatia para manter o destaque. Toque novamente ou pressione Esc para voltar ao total.
+- **Outras categorias** — quando há mais de seis categorias com gastos, a rosca reúne as que representam menos de 3% cada, desde que sejam pelo menos duas. Abra essa linha para ver cada valor.
+- **Barras** — todas as categorias aparecem separadas, da maior para a menor. A maior despesa ocupa a largura toda. O percentual escrito indica a participação no total do mês.
+
+No cartão **Saldo do mês**, as setas comparam receitas e despesas com o mês anterior. Uma variação inferior a 1% aparece como “igual”. Se o valor anterior era zero, a comparação fica oculta.
+
+### Evolução de seis meses
+
+Abaixo de **Metas do mês**, abra **Evolução (6 meses)**. O período termina no mês selecionado. Em cada par de barras, a da esquerda mostra as receitas e a da direita, as despesas.
+
+Passe o mouse sobre um mês ou use Tab para consultar receitas, despesas e saldo abaixo do gráfico. Toque na coluna ou pressione Enter ou Espaço para navegar até aquele mês.
 
 ## Como registrar uma compra parcelada
 
@@ -60,7 +76,7 @@ O resumo da lista mostra a quantidade de resultados e o saldo deles, mesmo quand
 
 Abra **Metas do mês** logo abaixo da lista de lançamentos. Clique em **Definir meta**, selecione uma categoria de despesa, digite o limite mensal em reais e salve. O mesmo limite vale para todos os meses. O gasto considera apenas o mês selecionado, mesmo durante uma busca em todo o histórico.
 
-Com uma meta de R$ 800 em Alimentação, por exemplo, R$ 640 gastos representam 80%. O aviso **Atenção** aparece de 80% a 100%. Acima de 100%, **Estourou** indica quanto passou do limite. A barra para em 100% e o percentual continua aumentando. Use **Editar** para ajustar o limite ou **Remover** para deixar de acompanhar a categoria.
+O traço vertical marca 80% do limite. Com uma meta de R$ 800 em Alimentação, por exemplo, R$ 640 gastos representam 80%. O aviso **Atenção** aparece de 80% a 100%. Acima de 100%, **Estourou** indica quanto passou do limite. A barra para em 100% e o percentual continua aumentando. Use **Editar** para ajustar o limite ou **Remover** para deixar de acompanhar a categoria.
 
 ## Categorias personalizadas
 
@@ -109,9 +125,9 @@ Exportar CSV ou importar um backup não altera essa data. A data e o adiamento f
 
 ### Como restaurar ou trocar de aparelho
 
-O MeuBolso 1.7 preserva as parcelas e as cores das categorias no backup JSON de formato 2 e aceita backups antigos dos formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
+O MeuBolso 1.8 preserva as parcelas e as cores das categorias no backup JSON de formato 2 e aceita backups antigos dos formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
 
-Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.7 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.8 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
 
 **Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
 
