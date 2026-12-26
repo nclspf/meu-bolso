@@ -1,8 +1,8 @@
-# MeuBolso 1.4
+# MeuBolso 1.5
 
 Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-[Baixar o MeuBolso 1.4 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.4.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.4)
+[Baixar o MeuBolso 1.5 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.5.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.5)
 
 ## Como abrir
 
@@ -35,6 +35,16 @@ Abra **Filtros** para combinar categoria e tipo. Por padrão, a busca acompanha 
 
 O resumo da lista mostra a quantidade de resultados e o saldo deles, mesmo quando só aparecem os 300 mais recentes. O saldo e o gráfico no topo continuam mostrando o mês selecionado.
 
+## Metas do mês
+
+Abra **Metas do mês** logo abaixo da lista de lançamentos. Clique em **Definir meta**, selecione uma categoria de despesa, digite o limite mensal em reais e salve. O mesmo limite vale para todos os meses. O gasto considera apenas o mês selecionado, mesmo durante uma busca em todo o histórico.
+
+Com uma meta de R$ 800 em Alimentação, por exemplo, R$ 640 gastos representam 80%. O aviso **Atenção** aparece de 80% a 100%. Acima de 100%, **Estourou** indica quanto passou do limite. A barra para em 100% e o percentual continua aumentando. Use **Editar** para ajustar o limite ou **Remover** para deixar de acompanhar a categoria.
+
+## Categorias personalizadas
+
+Em **Categorias**, escolha o tipo e selecione **Nova categoria** ou um nome existente. Renomear atualiza o histórico, as regras e a meta. Excluir uma categoria transfere seus lançamentos e regras para **Outros** e remove sua meta.
+
 ## Como corrigir ou desfazer
 
 - Use **Editar** para ajustar um lançamento. Se mudar o mês da data, o lançamento passa para a lista daquele mês.
@@ -55,11 +65,13 @@ Os dados ficam no navegador, sem sincronização automática. Limpar os dados do
 
 | Botão no rodapé | Quando usar |
 | --- | --- |
-| **Exportar backup** | Para guardar um arquivo JSON com lançamentos, regras e últimas categorias usadas. |
+| **Exportar backup** | Para guardar um arquivo JSON com lançamentos, regras, categorias, metas e últimas categorias usadas. |
 | **Importar backup** | Para restaurar o JSON neste aparelho ou levar os dados para outro. |
 | **Exportar CSV** | Para consultar os lançamentos de todos os meses em uma planilha. O MeuBolso não importa CSV. |
 
-Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.4 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+A versão 1.5 exporta o formato JSON 2 e aceita os formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
+
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.5 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
 
 **Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
 

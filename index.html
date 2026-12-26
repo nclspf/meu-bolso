@@ -90,6 +90,18 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
  .searchLine button{justify-self:end}
  .filterFields{grid-template-columns:1fr;gap:8px}
 }
+:root{--amber:#925500}
+:root.dark{--amber:#ffc56d}
+.goal{padding:16px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.goal .row{flex-wrap:wrap;gap:8px}
+.goal .state{color:var(--tone);font-weight:650}
+.goal .track{background:var(--line);border-radius:12px;height:10px;overflow:hidden;margin:10px 0}
+.goal .track span{display:block;height:100%;background:var(--tone)}
+.goal .actions{display:flex;gap:8px;flex-wrap:wrap}
+#newGoal,#goalForm .primary{margin:14px 0}
+#goalCat{max-width:100%}
+#goalError{margin-top:8px}
+#chips button,#feedback,#legend{overflow-wrap:anywhere;max-width:100%}
 </style>
 <main>
 <header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
@@ -122,7 +134,20 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 </div>
 <div id="results" aria-live="polite" aria-atomic="true"><div id="scope"></div><span id="total"></span> <span id="limit"></span></div>
 <div id="list"></div></section>
-<details><summary>Recorrentes</summary><div id="rules"></div><button id="newRule" style="margin:14px 0">＋ Nova regra</button></details>
+<details id="goalsPanel"><summary>Metas do mês</summary>
+<div id="goalList"></div>
+<button id="newGoal" class="primary">Definir meta</button>
+</details>
+<details id="recurring"><summary>Recorrentes</summary><div id="rules"></div><button id="newRule" style="margin:14px 0">＋ Nova regra</button></details>
+<details id="catPanel"><summary>Categorias</summary>
+<div class="filterFields">
+<label>Tipo<select id="catType"><option value="out">Despesas</option><option value="in">Receitas</option></select></label>
+<label>Categoria<select id="catChoice"></select></label>
+<label>Nome<input id="catName" maxlength="40" placeholder="Nome da categoria"></label>
+</div>
+<div class="files"><button id="catSave">Adicionar</button><button id="catDelete">Excluir categoria</button></div>
+<p id="catInfo" role="status" style="margin:12px 0"></p>
+</details>
 <div id="notice" role="status" hidden><span id="removed"></span><button id="undo">Desfazer</button></div>
 <footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><div class="files">
 <button id="backup">Exportar CSV</button>
@@ -131,6 +156,14 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 <input hidden type="file" id="jsonFile" accept=".json,application/json" aria-label="Arquivo de backup JSON">
 </div></footer>
 </main>
+<dialog id="goalDialog" aria-labelledby="goalTitle"><form id="goalForm">
+<div class="row"><h2 id="goalTitle">Definir meta</h2><button type="button" id="closeGoal" aria-label="Fechar">×</button></div>
+<label>Categoria de despesa<select id="goalCat"></select></label>
+<label>Limite mensal em reais<input id="goalAmount" inputmode="decimal" placeholder="0,00" aria-describedby="goalError"></label>
+<small>O mesmo limite vale para todos os meses.</small>
+<p class="out" role="alert" id="goalError"></p>
+<button class="primary">Salvar</button>
+</form></dialog>
 <dialog id="modal" aria-labelledby="title"><form id="entry">
 <div class="row"><h2 id="title">Novo lançamento</h2><button type="button" id="close" aria-label="Fechar">×</button></div>
 <label>Tipo<select id="kind"><option value="out">Despesa</option><option value="in">Receita</option></select></label>
@@ -145,7 +178,8 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 <script>
 const $=id=>document.getElementById(id)
 const key='meubolso.v1'
-const groups={out:['Alimentação','Moradia','Transporte','Saúde','Lazer','Educação','Outros'],in:['Salário','Freelance','Investimentos','Outros']}
+const defaults={out:['Alimentação','Moradia','Transporte','Saúde','Lazer','Educação','Outros'],in:['Salário','Freelance','Investimentos','Outros']}
+let groups=defaults,goals={}
 const colors=['#41b893','#efa158','#7b8ce5','#e67383','#be8de3','#a7be52','#8b9eaa']
 const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 function today(){
@@ -162,12 +196,17 @@ try{
  if(!Array.isArray(state.rows)||!Array.isArray(state.rules))throw Error()
  rows=state.rows
  rules=state.rules
+ const cats=state.cats===undefined?defaults:state.cats
+ const limits=state.goals===undefined?{}:state.goals
+ if(!validCats(cats)||!validGoals(limits,cats))throw Error()
+ groups=cats
+ goals=limits
  last=state.last||{}
  if(Array.isArray(raw))for(const r of rows)last[r.kind]=r.cat
  ready=true
 }catch{
  $('status').textContent='Não foi possível ler os dados. A gravação está bloqueada para proteger o histórico.'
- for(const id of ['add','quick','details','newRule','exportJson','importJson'])$(id).disabled=true
+ for(const id of ['add','quick','details','newRule','exportJson','importJson','newGoal','catSave','catDelete'])$(id).disabled=true
 }
 function theme(){
  document.documentElement.classList.toggle('dark',dark)
@@ -176,20 +215,22 @@ function theme(){
 theme()
 $('theme').onclick=()=>{dark=!dark;theme();if(!ready)return;try{localStorage.setItem(key+'.dark',dark)}catch{}}
 // Grava tudo de uma vez, inclusive as exclusões avulsas e a última categoria.
-function save(data,nextRules=rules,recent=last){
+function save(data,nextRules=rules,recent=last,nextCats=groups,nextGoals=goals){
  if(!ready)return false
  try{
   if(localStorage.getItem(key)!==snapshot){
    alert('Os dados mudaram em outra aba. Recarregue a página antes de continuar.')
    return false
   }
-  const text=JSON.stringify({rows:data,rules:nextRules,last:recent})
+  const text=JSON.stringify({rows:data,rules:nextRules,last:recent,cats:nextCats,goals:nextGoals})
   localStorage.setItem(key,text)
   snapshot=text
  }catch{alert('Não foi possível salvar. Verifique o espaço e as permissões do navegador.');return false}
  rows=data
  rules=nextRules
  last=recent
+ groups=nextCats
+ goals=nextGoals
  return true
 }
 function occurrence(rule,m){
@@ -268,7 +309,7 @@ function showRules(){
  }
 }
 function summary(data,m){
- let income=0,cost=0,totals={}
+ let income=0,cost=0,totals=Object.create(null)
  for(const r of data.filter(r=>r.date.slice(0,7)===m)){
   if(r.kind==='in')income+=r.value
   else{cost+=r.value;totals[r.cat]=(totals[r.cat]||0)+r.value}
@@ -280,6 +321,81 @@ function element(tag,text){
  el.textContent=text
  return el
 }
+function goalProgress(spent,limit){
+ const ratio=spent/limit
+ const over=spent>limit,warning=ratio>=0.8
+ const percent=(ratio*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%'
+ return {percent,over,bar:Math.min(100,ratio*100),
+  label:over?'Estourou':warning?'Atenção':'Dentro do limite',
+  tone:over?'--red':warning?'--amber':'--green',
+  diff:over?'Passou '+money(spent-limit)+' do limite':'Faltam '+money(limit-spent)}
+}
+function renderGoals(totals){
+ const box=$('goalList')
+ box.replaceChildren()
+ if(!Object.keys(goals).length)box.append(element('p','Defina um limite mensal para uma categoria de despesa.'))
+ for(const [cat,limit] of Object.entries(goals)){
+  const spent=totals[cat]||0
+  const g=goalProgress(spent,limit)
+  const card=element('div',''),head=element('div',''),foot=element('div','')
+  card.className='goal'
+  card.style.setProperty('--tone','var('+g.tone+')')
+  head.className=foot.className='row'
+  const badge=element('span',g.percent+' · '+g.label)
+  badge.className='state'
+  head.append(element('b',cat),badge)
+  const track=element('div',''),fill=element('span','')
+  track.className='track'
+  const amounts=money(spent)+' de '+money(limit)
+  for(const [attr,val] of Object.entries({role:'progressbar','aria-label':'Meta de '+cat,
+   'aria-valuemin':0,'aria-valuemax':100,'aria-valuenow':g.bar,'aria-valuetext':g.percent+' · '+amounts+' · '+g.label}))track.setAttribute(attr,val)
+  fill.style.width=g.bar+'%'
+  track.append(fill)
+  const actions=element('div',''),change=element('button','Editar'),remove=element('button','Remover')
+  actions.className='actions'
+  change.onclick=()=>openGoal(cat)
+  remove.onclick=()=>{
+   const next={...goals}
+   delete next[cat]
+   if(save(rows,rules,last,groups,next))renderGoals(totals)
+  }
+  actions.append(change,remove)
+  foot.append(element('span',g.diff),actions)
+  card.append(head,element('small',amounts),track,foot)
+  box.append(card)
+ }
+}
+function loadGoal(){
+ const n=Object.hasOwn(goals,$('goalCat').value)&&goals[$('goalCat').value]
+ $('goalAmount').value=n?(n/100).toFixed(2).replace('.',','):''
+ $('goalError').textContent=''
+}
+function openGoal(cat){
+ const select=$('goalCat')
+ select.replaceChildren(...groups.out.map(c=>new Option(c,c)))
+ select.value=cat||groups.out.find(c=>!goals[c])||groups.out[0]
+ select.disabled=!!cat
+ $('goalTitle').textContent=cat?'Editar meta':'Definir meta'
+ loadGoal()
+ $('goalDialog').showModal()
+}
+$('goalCat').onchange=loadGoal
+$('newGoal').onclick=()=>openGoal()
+$('closeGoal').onclick=()=>$('goalDialog').close()
+$('goalForm').onsubmit=e=>{
+ e.preventDefault()
+ const value=cents($('goalAmount').value)
+ if(!Number.isSafeInteger(value)||value<=0){
+  $('goalError').textContent='Digite um valor positivo, como 800,00.'
+  $('goalAmount').focus()
+  return
+ }
+ if(save(rows,rules,last,groups,{...goals,[$('goalCat').value]:value})){
+  $('goalDialog').close()
+  $('goalsPanel').open=true
+  renderGoals(summary(rows,month).totals)
+ }
+}
 function draw(auto=true){
  if(auto)generate()
  showRules()
@@ -289,11 +405,12 @@ function draw(auto=true){
  $('prev').disabled=month==='1000-01'
  $('next').disabled=month==='9999-12'
  const s=summary(rows,month)
+ renderGoals(s.totals)
  for(const k of ['income','cost','net'])$(k).textContent=money(s[k])
  $('legend').replaceChildren()
  let start=0,stops=[]
  for(const [cat,value] of Object.entries(s.totals).sort((a,b)=>b[1]-a[1])){
-  const color=colors[groups.out.indexOf(cat)]
+  const color=colors[groups.out.indexOf(cat)%colors.length]
   const end=start+value/s.cost*100
   stops.push(color+' '+start+'% '+end+'%')
   start=end
@@ -310,7 +427,63 @@ function normalizeText(text){
  return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 }
 const query=$('query'),filterCat=$('filterCat'),filterKind=$('filterKind'),allMonths=$('allMonths')
-for(const cat of new Set([...groups.out,...groups.in]))filterCat.add(new Option(cat,cat))
+function validCats(cats){
+ return cats&&typeof cats==='object'&&!Array.isArray(cats)&&['out','in'].every(k=>{
+  const names=cats[k]
+  return Array.isArray(names)&&names.length>0&&names.every(c=>typeof c==='string'&&c.trim()===c&&c.length>0)&&new Set(names).size===names.length
+ })
+}
+function validGoals(map,cats){
+ return map!==null&&typeof map==='object'&&!Array.isArray(map)&&Object.entries(map).every(([c,v])=>
+  cats.out.includes(c)&&Number.isSafeInteger(v)&&v>0)
+}
+function refreshCategories(){
+ const current=filterCat.value
+ filterCat.replaceChildren(new Option('Todas',''))
+ for(const cat of new Set([...groups.out,...groups.in]))filterCat.add(new Option(cat,cat))
+ if(groups.in.includes(current)||groups.out.includes(current))filterCat.value=current
+ const names=groups[$('catType').value]
+ $('catChoice').replaceChildren(new Option('Nova categoria',''),...names.map(c=>new Option(c,c)))
+ selectCategory()
+}
+function selectCategory(){
+ const c=$('catChoice').value
+ $('catName').value=c
+ $('catSave').textContent=c?'Renomear':'Adicionar'
+ $('catDelete').hidden=!c
+ $('catDelete').disabled=c==='Outros'||!ready
+ $('catInfo').textContent=c&&c!=='Outros'?'Ao excluir, lançamentos e regras passam para Outros e a meta é removida.':''
+}
+$('catType').onchange=refreshCategories
+$('catChoice').onchange=selectCategory
+$('catSave').onclick=()=>changeCategory(false)
+$('catDelete').onclick=()=>changeCategory(true)
+function changeCategory(remove){
+ const type=$('catType').value,old=$('catChoice').value
+ const name=remove?'Outros':$('catName').value.trim()
+ const names=groups[type]
+ if(!remove&&(!name||names.some(c=>normalizeText(c)===normalizeText(name)&&c!==old))){
+  $('catInfo').textContent='Digite um nome de categoria diferente e não vazio.'
+  return
+ }
+ if(remove&&(!old||old==='Outros'))return
+ const updated=remove?names.filter(c=>c!==old):old?names.map(c=>c===old?name:c):[...names,name]
+ if(remove&&!updated.includes(name))updated.push(name)
+ const remap=r=>r.kind===type&&r.cat===old?{...r,cat:name}:r
+ let next={...goals}
+ if(type==='out'&&Object.hasOwn(next,old)){
+  const limit=next[old]
+  delete next[old]
+  if(!remove)next={...next,[name]:limit}
+ }
+ const recent=last[type]===old?{...last,[type]:name}:last
+ if(!save(rows.map(remap),rules.map(remap),recent,{...groups,[type]:updated},next))return
+ if(deleted)deleted.record=remap(deleted.record)
+ refreshCategories()
+ draw()
+ $('catInfo').textContent=remove?'Categoria excluída.':'Categoria salva.'
+}
+refreshCategories()
 function resetSearch(){
  query.value=filterCat.value=filterKind.value=''
  allMonths.checked=false
@@ -417,7 +590,7 @@ function hint(){
  feedback((suggestion?'Sugestão: '+suggestion+'. ':'')+'Toque para salvar hoje.'+(enter?' Enter usa '+enter+'.':''))
 }
 function chips(){
- const count={}
+ const count=Object.create(null)
  for(const r of rows)if(r.kind===kind)count[r.cat]=(count[r.cat]||0)+1
  $('chips').replaceChildren()
  for(const cat of [...groups[kind]].sort((a,b)=>(count[b]||0)-(count[a]||0))){
@@ -433,14 +606,20 @@ function launch(cat){
  if(!value){feedback('Digite um valor positivo, como 25,90.',true);quick.focus();return}
  if(!cat){feedback('Escolha uma categoria para o primeiro lançamento.');return}
  const date=today()
- if(save([...rows,{name,value,kind,date,cat}],rules,{...last,[kind]:cat}))finishQuick(date)
+ if(save([...rows,{name,value,kind,date,cat}],rules,{...last,[kind]:cat}))finishQuick(date,kind,cat)
 }
-function finishQuick(date){
+function finishQuick(date,type,cat){
  month=date.slice(0,7)
  quick.value=''
  draw()
  quick.focus({preventScroll:true})
- feedback('Lançado ✓')
+ let message='Lançado ✓'
+ if(type==='out'&&Object.hasOwn(goals,cat)){
+  const spent=summary(rows,month).totals[cat]||0
+  const g=goalProgress(spent,goals[cat])
+  message+=' · '+cat+(g.over?' passou '+money(spent-goals[cat])+' do limite':': '+money(spent)+' de '+money(goals[cat])+' ('+g.percent+')')
+ }
+ feedback(message)
  timer=setTimeout(hint,2200)
 }
 quick.oninput=hint
@@ -512,7 +691,7 @@ $('entry').onsubmit=e=>{
  const recent=editingRule?last:{...last,[fields.kind]:fields.cat}
  if(!save(data,next,recent))return
  $('modal').close()
- if(mode==='quick'&&(!$('repeat').checked||start<=current)){finishQuick(date);return}
+ if(mode==='quick'&&(!$('repeat').checked||start<=current)){finishQuick(date,fields.kind,fields.cat);return}
  if(mode==='quick')quick.value=''
  if(!editingRule)month=start
  draw()
@@ -524,7 +703,7 @@ $('entry').onsubmit=e=>{
 $('exportJson').onclick=()=>{
  if(!ready)return
  const a=document.createElement('a')
- const json=JSON.stringify({version:1,rows,rules,last})
+ const json=JSON.stringify({version:2,rows,rules,last,cats:groups,goals})
  a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
  a.download='meubolso-backup-'+today()+'.json'
  a.click()
@@ -536,10 +715,13 @@ function validBackup(b){
  const validDate=d=>typeof d==='string'&&d.length===10&&validMonth(d.slice(0,7))&&
   /^-\d\d$/.test(d.slice(7))&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d)
  const id=x=>typeof x==='string'&&x.trim().length>0
- const category=(k,c)=>(k==='in'||k==='out')&&groups[k].includes(c)
+ if(!object(b)||![1,2].includes(b.version))return false
+ const cats=b.version===1?defaults:b.cats
+ if(!validCats(cats)||!validGoals('goals' in b?b.goals:{},cats))return false
+ const category=(k,c)=>(k==='in'||k==='out')&&cats[k].includes(c)
  const fields=r=>object(r)&&category(r.kind,r.cat)&&typeof r.name==='string'&&
   Number.isSafeInteger(r.value)&&r.value>0
- if(!object(b)||b.version!==1||!Array.isArray(b.rows)||!Array.isArray(b.rules)||!object(b.last))return false
+ if(!Array.isArray(b.rows)||!Array.isArray(b.rules)||!object(b.last))return false
  if(!Object.entries(b.last).every(([k,c])=>category(k,c)))return false
  const ids=new Set(),cycles=new Set()
  for(const rule of b.rules){
@@ -575,7 +757,9 @@ $('jsonFile').onchange=async e=>{
   return
  }
  if(!confirm('O backup contém '+b.rows.length+' lançamento(s) e '+b.rules.length+' regra(s). Substituir TODOS os dados atuais por este backup?'))return
- if(save(b.rows,b.rules,b.last)){
+ if(save(b.rows,b.rules,b.last,b.version===1?defaults:b.cats,b.goals||{})){
+  refreshCategories()
+  $('goalsPanel').open=Object.keys(goals).length>0
   clearUndo()
   draw(false)
   $('status').textContent='Backup importado. Dados salvos apenas neste navegador.'
@@ -590,6 +774,7 @@ $('backup').onclick=()=>{
  a.click()
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
+$('goalsPanel').open=Object.keys(goals).length>0
 draw()
 </script>
 </html>
