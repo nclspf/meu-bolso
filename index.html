@@ -75,6 +75,21 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 .files button{flex:auto;padding:9px 10px}
 #notice{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px;background:var(--bg);border-radius:12px;color:var(--soft)}
 #undo{color:var(--green)}
+#searchBox{margin-top:18px}
+.searchLine{display:flex;gap:8px}
+#query{flex:1;width:100%}
+#filters{margin:8px 0;border:0;padding:0}
+#filters summary{padding:10px 0;font-size:15px}
+#activeFilters,#scope{color:var(--green);font-weight:600}
+.filterFields{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:14px;padding-bottom:12px}
+.filterFields label{margin:0;min-width:0}
+#results{overflow-wrap:anywhere;color:var(--soft);font-size:14px}
+#list .empty{text-align:center;overflow-wrap:anywhere}
+@media(max-width:600px){
+ .searchLine{display:grid;grid-template-columns:1fr}
+ .searchLine button{justify-self:end}
+ .filterFields{grid-template-columns:1fr;gap:8px}
+}
 </style>
 <main>
 <header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
@@ -93,7 +108,20 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 <div id="chips" role="group" aria-label="Salvar hoje na categoria"></div>
 <small id="feedback" role="status"></small>
 </section>
-<section style="margin-top:18px"><div class="row"><h2>Lançamentos</h2><button class="primary" id="add">＋ Novo lançamento</button></div><div id="list"></div></section>
+<section style="margin-top:18px"><div class="row"><h2>Lançamentos</h2><button class="primary" id="add">＋ Novo lançamento</button></div><div role="search" aria-label="Buscar lançamentos" id="searchBox">
+<div class="searchLine">
+<input type="search" id="query" placeholder="Buscar lançamentos" aria-label="Buscar lançamentos" autocomplete="off">
+<button id="clearSearch">Limpar</button>
+</div>
+<details id="filters"><summary>Filtros<span id="activeFilters"></span></summary>
+<div class="filterFields">
+<label>Categoria<select id="filterCat"><option value="">Todas</option></select></label>
+<label>Tipo<select id="filterKind"><option value="">Todos</option><option value="out">Despesas</option><option value="in">Receitas</option></select></label>
+<label class="check"><input type="checkbox" id="allMonths" autocomplete="off">Buscar em todos os meses</label>
+</div></details>
+</div>
+<div id="results" aria-live="polite" aria-atomic="true"><div id="scope"></div><span id="total"></span> <span id="limit"></span></div>
+<div id="list"></div></section>
 <details><summary>Recorrentes</summary><div id="rules"></div><button id="newRule" style="margin:14px 0">＋ Nova regra</button></details>
 <div id="notice" role="status" hidden><span id="removed"></span><button id="undo">Desfazer</button></div>
 <footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><div class="files">
@@ -185,7 +213,7 @@ function clearUndo(){
 }
 function offerUndo(box,item,index,record){
  clearUndo()
- deleted={box,position:[...box.children].indexOf(item),index,record,expires:Date.now()+6000}
+ deleted={box,position:[...box.querySelectorAll(".item")].indexOf(item),index,record,expires:Date.now()+6000}
  draw()
  undo.focus({preventScroll:true})
  undoTimer=setTimeout(clearUndo,6000)
@@ -193,7 +221,7 @@ function offerUndo(box,item,index,record){
 function showUndo(){
  if(!deleted)return
  const {box,position,record}=deleted
- box.insertBefore(notice,box.children[position]||null)
+ box.insertBefore(notice,box.querySelectorAll(".item")[position]||box.querySelector(".empty, p"))
  notice.hidden=false
  removed.textContent=box===$('rules')?'Regra excluída ·':record.rule?'Excluído só neste mês ·':'Excluído ·'
 }
@@ -276,9 +304,50 @@ function draw(auto=true){
  }
  $('ring').style.background=s.cost?'conic-gradient('+stops.join(',')+')':'var(--line)'
  if(!s.cost)$('legend').textContent='Suas despesas aparecerão aqui.'
- const list=$('list')
+ renderList()
+}
+function normalizeText(text){
+ return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+}
+const query=$('query'),filterCat=$('filterCat'),filterKind=$('filterKind'),allMonths=$('allMonths')
+for(const cat of new Set([...groups.out,...groups.in]))filterCat.add(new Option(cat,cat))
+function resetSearch(){
+ query.value=filterCat.value=filterKind.value=''
+ allMonths.checked=false
+}
+resetSearch()
+function clearSearch(){
+ resetSearch()
+ renderList()
+ query.focus()
+}
+$('clearSearch').onclick=clearSearch
+query.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();clearSearch()}}
+query.oninput=renderList
+for(const control of [filterCat,filterKind,allMonths])control.onchange=renderList
+function renderList(){
+ const list=$('list'),cat=filterCat.value,type=filterKind.value,all=allMonths.checked
+ const text=query.value.trim(),terms=normalizeText(text).split(/\s+/).filter(Boolean)
+ const filters=[cat,type,all].filter(Boolean).length
+ $('activeFilters').textContent=filters?' · '+filters+(filters===1?' ativo':' ativos'):''
+ $('scope').textContent=all?'Buscando em todos os meses':''
+ const matches=[]
+ let net=0
+ rows.forEach((r,i)=>{
+  if(!all&&!r.date.startsWith(month)||cat&&r.cat!==cat||type&&r.kind!==type)return
+  if(terms.length){
+   const searchable=normalizeText([r.name,r.cat,money(r.value)].join(' '))
+   if(!terms.every(term=>searchable.includes(term)))return
+  }
+  matches.push({...r,i})
+  net+=r.kind==='in'?r.value:-r.value
+ })
+ matches.sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i)
+ const count=matches.length
+ $('total').textContent=count+(count===1?' resultado':' resultados')+' · '+(net>0?'+':'')+money(net)
+ $('limit').textContent=count>300?'Mostrando 300 de '+count+'. Refine a busca.':''
  list.replaceChildren()
- rows.map((r,i)=>({...r,i})).filter(r=>r.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i).forEach(r=>{
+ matches.slice(0,300).forEach(r=>{
   const item=element('div',''),info=element('div',r.name||r.cat),value=element('b',(r.kind==='in'?'+ ':'− ')+money(r.value))
   item.className='item'
   info.append(element('small',r.date.split('-').reverse().join('/')+' · '+r.cat+(r.rule?' · ↻ Recorrente':'')))
@@ -289,7 +358,13 @@ function draw(auto=true){
   item.append(info,value,change,remove)
   list.append(item)
  })
- if(!list.children.length)list.append(element('p','Nenhum lançamento neste mês. Comece com uma receita ou despesa.'))
+ if(!count&&(filters||text)){
+  const empty=element('div',''),clear=element('button','Limpar filtros')
+  empty.className='empty'
+  clear.onclick=clearSearch
+  empty.append(element('p','Nenhum resultado para '+(text?'“'+text+'”':'os filtros selecionados')+'.'),clear)
+  list.append(empty)
+ }else if(!count)list.append(element('p','Nenhum lançamento neste mês. Comece com uma receita ou despesa.'))
  showUndo()
 }
 function move(n){
@@ -326,7 +401,7 @@ function parseQuick(){
  const name=(match?.[1]||'').trim()
  const valid=match&&name.length<=80&&!/[-−+\d.,]$/.test(name)&&!/^[-−+]/.test(name)
  const value=valid?cents(match[2]):0
- const words=name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+ const words=normalizeText(name)
  const suggestion=hints.find(([cat,re])=>groups[kind].includes(cat)&&re.test(words))?.[0]
  return {name,value,suggestion}
 }

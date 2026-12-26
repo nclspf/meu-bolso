@@ -1,8 +1,8 @@
-# MeuBolso 1.3
+# MeuBolso 1.4
 
 Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-[Baixar o MeuBolso 1.3 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.3.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.3)
+[Baixar o MeuBolso 1.4 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.4.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.4)
 
 ## Como abrir
 
@@ -26,6 +26,14 @@ Em **Lançamento rápido**, digite o valor e toque na categoria. **O toque já s
 **Como o Enter escolhe a categoria?** Primeiro, usa a sugestão do texto. Sem sugestão, usa a última categoria do tipo selecionado. Se não houver nenhuma das duas, o app pede que você escolha uma categoria. Para ignorar uma sugestão, toque diretamente na categoria desejada.
 
 Use as setas para mudar de mês. O saldo é a soma das receitas menos as despesas do mês exibido. Ele não acumula o saldo anterior.
+
+## Como buscar lançamentos
+
+Em **Buscar lançamentos**, digite parte da descrição, uma categoria ou um valor. Por exemplo, `cafe 45,90` encontra “Café” de R$ 45,90. A busca ignora acentos e maiúsculas e exige todos os termos digitados.
+
+Abra **Filtros** para combinar categoria e tipo. Por padrão, a busca acompanha o mês selecionado. Marque **Buscar em todos os meses** para pesquisar todo o histórico. Use **Limpar** ou pressione **Esc** no campo de busca para zerar tudo.
+
+O resumo da lista mostra a quantidade de resultados e o saldo deles, mesmo quando só aparecem os 300 mais recentes. O saldo e o gráfico no topo continuam mostrando o mês selecionado.
 
 ## Como corrigir ou desfazer
 
@@ -51,7 +59,7 @@ Os dados ficam no navegador, sem sincronização automática. Limpar os dados do
 | **Importar backup** | Para restaurar o JSON neste aparelho ou levar os dados para outro. |
 | **Exportar CSV** | Para consultar os lançamentos de todos os meses em uma planilha. O MeuBolso não importa CSV. |
 
-Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.3 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.4 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
 
 **Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
 
