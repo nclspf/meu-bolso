@@ -73,7 +73,7 @@ dialog{max-height:92dvh;overflow:auto}
 }
 footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 .files button{flex:auto;padding:9px 10px}
-#notice{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px;background:var(--bg);border-radius:12px;color:var(--soft)}
+#notice,#backupNotice{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px;background:var(--bg);border-radius:12px;color:var(--soft)}
 #undo{color:var(--green)}
 #searchBox{margin-top:18px}
 .searchLine{display:flex;gap:8px}
@@ -104,6 +104,14 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 #chips button,#feedback,#legend{overflow-wrap:anywhere;max-width:100%}
 #planPreview{margin:8px 0;overflow-wrap:anywhere}
 #deletePlan{width:100%;margin-top:10px;color:var(--red)}
+#catDot{border-radius:50%;width:13px;height:13px;vertical-align:middle}
+#chips select{border-radius:24px;max-width:100%;font-weight:600;font-size:inherit}
+#chips button{min-width:0;white-space:normal}
+#catChoice{max-width:100%}
+#backupNotice{margin-top:18px;background:var(--card);border:1px solid var(--line)}
+#backupNotice span{flex:1 1 260px}
+#backupNow{color:var(--green)}
+#backupDate{display:block;margin-top:3px}
 </style>
 <main>
 <header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
@@ -144,14 +152,16 @@ footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
 <details id="catPanel"><summary>Categorias</summary>
 <div class="filterFields">
 <label>Tipo<select id="catType"><option value="out">Despesas</option><option value="in">Receitas</option></select></label>
-<label>Categoria<select id="catChoice"></select></label>
-<label>Nome<input id="catName" maxlength="40" placeholder="Nome da categoria"></label>
+<label><span>Categoria <i id="catDot" aria-hidden="true" hidden></i></span><select id="catChoice"></select></label>
+<label>Nome<input id="catName" maxlength="24" placeholder="Nome da categoria"></label>
 </div>
 <div class="files"><button id="catSave">Adicionar</button><button id="catDelete">Excluir categoria</button></div>
 <p id="catInfo" role="status" style="margin:12px 0"></p>
 </details>
 <div id="notice" role="status" hidden><span id="removed"></span><button id="undo">Desfazer</button></div>
-<footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><div class="files">
+<div id="backupNotice" role="status" hidden><span id="backupMessage"></span>
+<button id="backupNow">Exportar agora</button><button id="backupLater">Depois</button></div>
+<footer class="row"><div><span id="status" role="status">Dados salvos apenas neste navegador.</span><small id="backupDate">Nenhum backup ainda</small></div><div class="files">
 <button id="backup">Exportar CSV</button>
 <button id="exportJson">Exportar backup</button>
 <button id="importJson">Importar backup</button>
@@ -187,7 +197,29 @@ const $=id=>document.getElementById(id)
 const key='meubolso.v1'
 const defaults={out:['Alimentação','Moradia','Transporte','Saúde','Lazer','Educação','Outros'],in:['Salário','Freelance','Investimentos','Outros']}
 let groups=defaults,goals={}
-const colors=['#41b893','#efa158','#7b8ce5','#e67383','#be8de3','#a7be52','#8b9eaa']
+const colors=['#41b893','#efa158','#7b8ce5','#e67383','#be8de3','#a7be52','#8b9eaa','#008198','#c55116','#6275c9','#408642','#c14381']
+function withOthers(cats){
+ const complete=names=>names.includes('Outros')?names:[...names,'Outros']
+ return {...cats,out:complete(cats.out),in:complete(cats.in)}
+}
+function validColors(map,cats){
+ return map!==null&&typeof map==='object'&&!Array.isArray(map)&&Object.entries(map).every(([name,color])=>
+  cats.out.includes(name)&&typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))
+}
+function nextColor(map){
+ const used=Object.values(map).map(c=>c.toLowerCase())
+ const counts=colors.map(color=>used.filter(c=>c===color).length)
+ return colors[counts.indexOf(Math.min(...counts))]
+}
+function completeColors(cats,saved={}){
+ const map=Object.create(null)
+ for(const c of cats.out)if(Object.hasOwn(saved,c)&&validColors({[c]:saved[c]},cats))map[c]=saved[c]
+ cats.out.forEach((c,i)=>{
+  if(!Object.hasOwn(map,c))map[c]=i<7&&!Object.values(map).some(v=>v.toLowerCase()===colors[i])?colors[i]:nextColor(map)
+ })
+ return map
+}
+let catColors=completeColors(defaults)
 const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 function today(){
  const d=new Date()
@@ -205,8 +237,9 @@ try{
  rules=state.rules
  const cats=state.cats===undefined?defaults:state.cats
  const limits=state.goals===undefined?{}:state.goals
- if(!validCats(cats)||!validGoals(limits,cats))throw Error()
- groups=cats
+ if(!validCats(cats)||!validGoals(limits,withOthers(cats)))throw Error()
+ groups=withOthers(cats)
+ catColors=completeColors(groups,state.catColors||{})
  goals=limits
  last=state.last||{}
  if(Array.isArray(raw))for(const r of rows)last[r.kind]=r.cat
@@ -222,14 +255,14 @@ function theme(){
 theme()
 $('theme').onclick=()=>{dark=!dark;theme();if(!ready)return;try{localStorage.setItem(key+'.dark',dark)}catch{}}
 // Grava tudo de uma vez, inclusive as exclusões avulsas e a última categoria.
-function save(data,nextRules=rules,recent=last,nextCats=groups,nextGoals=goals){
+function save(data,nextRules=rules,recent=last,nextCats=groups,nextGoals=goals,nextColors=catColors){
  if(!ready)return false
  try{
   if(localStorage.getItem(key)!==snapshot){
    alert('Os dados mudaram em outra aba. Recarregue a página antes de continuar.')
    return false
   }
-  const text=JSON.stringify({rows:data,rules:nextRules,last:recent,cats:nextCats,goals:nextGoals})
+  const text=JSON.stringify({rows:data,rules:nextRules,last:recent,cats:nextCats,goals:nextGoals,catColors:nextColors})
   localStorage.setItem(key,text)
   snapshot=text
  }catch{alert('Não foi possível salvar. Verifique o espaço e as permissões do navegador.');return false}
@@ -238,6 +271,7 @@ function save(data,nextRules=rules,recent=last,nextCats=groups,nextGoals=goals){
  last=recent
  groups=nextCats
  goals=nextGoals
+ catColors=nextColors
  return true
 }
 function occurrence(rule,m){
@@ -417,7 +451,7 @@ function draw(auto=true){
  $('legend').replaceChildren()
  let start=0,stops=[]
  for(const [cat,value] of Object.entries(s.totals).sort((a,b)=>b[1]-a[1])){
-  const color=colors[groups.out.indexOf(cat)%colors.length]
+  const color=catColors[cat]||'#8b9eaa'
   const end=start+value/s.cost*100
   stops.push(color+' '+start+'% '+end+'%')
   start=end
@@ -429,6 +463,7 @@ function draw(auto=true){
  $('ring').style.background=s.cost?'conic-gradient('+stops.join(',')+')':'var(--line)'
  if(!s.cost)$('legend').textContent='Suas despesas aparecerão aqui.'
  renderList()
+ updateBackupNotice()
 }
 function normalizeText(text){
  return text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
@@ -437,7 +472,7 @@ const query=$('query'),filterCat=$('filterCat'),filterKind=$('filterKind'),allMo
 function validCats(cats){
  return cats&&typeof cats==='object'&&!Array.isArray(cats)&&['out','in'].every(k=>{
   const names=cats[k]
-  return Array.isArray(names)&&names.length>0&&names.every(c=>typeof c==='string'&&c.trim()===c&&c.length>0)&&new Set(names).size===names.length
+  return Array.isArray(names)&&names.every(c=>typeof c==='string'&&c.trim()===c&&c.length>0)&&new Set(names).size===names.length
  })
 }
 function validGoals(map,cats){
@@ -455,11 +490,15 @@ function refreshCategories(){
 }
 function selectCategory(){
  const c=$('catChoice').value
+ const dot=$('catDot')
+ dot.hidden=!c||$('catType').value!=='out'
+ dot.style.backgroundColor=catColors[c]||'#8b9eaa'
+ $('catName').disabled=$('catSave').disabled=c==='Outros'||!ready
  $('catName').value=c
  $('catSave').textContent=c?'Renomear':'Adicionar'
  $('catDelete').hidden=!c
  $('catDelete').disabled=c==='Outros'||!ready
- $('catInfo').textContent=c&&c!=='Outros'?'Ao excluir, lançamentos e regras passam para Outros e a meta é removida.':''
+ $('catInfo').textContent=c==='Outros'?'A categoria Outros é padrão e não pode ser renomeada nem excluída.':c?'Ao excluir, lançamentos e regras passam para Outros e a meta é removida.':''
 }
 $('catType').onchange=refreshCategories
 $('catChoice').onchange=selectCategory
@@ -469,11 +508,24 @@ function changeCategory(remove){
  const type=$('catType').value,old=$('catChoice').value
  const name=remove?'Outros':$('catName').value.trim()
  const names=groups[type]
+ if(!ready||old==='Outros'||(remove&&!old))return
+ if(!remove&&name.length>24){
+  $('catInfo').textContent='Use até 24 caracteres.'
+  return
+ }
  if(!remove&&(!name||names.some(c=>normalizeText(c)===normalizeText(name)&&c!==old))){
   $('catInfo').textContent='Digite um nome de categoria diferente e não vazio.'
   return
  }
- if(remove&&(!old||old==='Outros'))return
+ if(remove){
+  const uses=r=>r.kind===type&&r.cat===old
+  const n=rows.filter(uses).length,m=rules.filter(uses).length
+  const goal=type==='out'&&Object.hasOwn(goals,old)
+  let message='Excluir "'+old+'"?'
+  if(n||m)message+=' '+n+' lançamento'+(n===1?'':'s')+' e '+m+' regra'+(m===1?'':'s')+' serão movidos para "Outros".'
+  if(goal)message+=' A meta de '+money(goals[old])+(n||m?' também':'')+' será removida.'
+  if((n||m||goal)&&!confirm(message))return
+ }
  const updated=remove?names.filter(c=>c!==old):old?names.map(c=>c===old?name:c):[...names,name]
  if(remove&&!updated.includes(name))updated.push(name)
  const remap=r=>r.kind===type&&r.cat===old?{...r,cat:name}:r
@@ -484,7 +536,13 @@ function changeCategory(remove){
   if(!remove)next={...next,[name]:limit}
  }
  const recent=last[type]===old?{...last,[type]:name}:last
- if(!save(rows.map(remap),rules.map(remap),recent,{...groups,[type]:updated},next))return
+ const palette=Object.assign(Object.create(null),catColors)
+ if(type==='out'){
+  const color=old?palette[old]:nextColor(palette)
+  if(old)delete palette[old]
+  if(!remove)palette[name]=color
+ }
+ if(!save(rows.map(remap),rules.map(remap),recent,{...groups,[type]:updated},next,palette))return
  if(deleted)deleted.record=remap(deleted.record)
  refreshCategories()
  draw()
@@ -593,18 +651,36 @@ function feedback(text,error=false){
 function hint(){
  const {suggestion}=parseQuick()
  const enter=suggestion||last[kind]
- for(const chip of $('chips').children)chip.classList.toggle('suggest',chip.textContent===suggestion)
+ for(const chip of $('chips').children){
+  const match=chip.tagName==='SELECT'?[...chip.options].some(o=>o.value===suggestion):chip.textContent===suggestion
+  chip.classList.toggle('suggest',match)
+ }
  feedback((suggestion?'Sugestão: '+suggestion+'. ':'')+'Toque para salvar hoje.'+(enter?' Enter usa '+enter+'.':''))
 }
 function chips(){
  const count=Object.create(null)
  for(const r of rows)if(r.kind===kind)count[r.cat]=(count[r.cat]||0)+1
  $('chips').replaceChildren()
- for(const cat of [...groups[kind]].sort((a,b)=>(count[b]||0)-(count[a]||0))){
+ const sorted=[...groups[kind]].sort((a,b)=>(count[b]||0)-(count[a]||0))
+ const visible=sorted.length>8?sorted.slice(0,7):sorted
+ if(sorted.indexOf(last[kind])>=visible.length)visible[6]=last[kind]
+ for(const cat of visible){
   const button=element('button',cat)
   if(last[kind]===cat){button.className='last';button.setAttribute('aria-label',cat+', última usada')}
   button.onclick=()=>launch(cat)
   $('chips').append(button)
+ }
+ if(sorted.length>8){
+  const more=element('select','')
+  more.setAttribute('aria-label','Mais categorias')
+  more.add(new Option('Mais…',''))
+  for(const c of sorted)if(!visible.includes(c))more.add(new Option(c,c))
+  more.onchange=()=>{
+   const cat=more.value
+   more.selectedIndex=0
+   if(cat)launch(cat)
+  }
+  $('chips').append(more)
  }
  hint()
 }
@@ -764,13 +840,44 @@ $('entry').onsubmit=e=>{
   feedback('Regra salva. O lançamento aparecerá no mês de início.')
  }
 }
-$('exportJson').onclick=()=>{
+function updateBackupNotice(){
+ const notice=$('backupNotice')
+ notice.hidden=true
+ if(!ready)return
+ try{
+  const now=today()
+  function readDate(suffix){
+   const date=localStorage.getItem(key+suffix)
+   if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||
+    !new Date(date).toISOString().startsWith(date))return null
+   return date>now?now:date
+  }
+  // As duas datas são locais. A diferença entre dias civis independe do horário de verão.
+  const days=date=>(Date.parse(now)-Date.parse(date))/86400000
+  const lastBackup=readDate('.backup'),later=readDate('.backupSnooze')
+  $('backupDate').textContent=lastBackup?'Último backup: '+lastBackup.split('-').reverse().join('/'):'Nenhum backup ainda'
+  if((!rows.length&&!rules.length)||(later&&days(later)<7)||(lastBackup&&days(lastBackup)<30))return
+  $('backupMessage').textContent=lastBackup?'Último backup: há '+days(lastBackup)+' dias.':'Você ainda não fez backup dos seus dados.'
+  notice.hidden=false
+ }catch{notice.hidden=true}
+}
+function recordBackupDate(suffix){
+ if(!ready)return
+ try{
+  localStorage.setItem(key+suffix,today())
+  updateBackupNotice()
+ }catch{$('backupNotice').hidden=true}
+}
+$('backupLater').onclick=()=>recordBackupDate('.backupSnooze')
+$('backupNow').onclick=$('exportJson').onclick=exportBackup
+function exportBackup(){
  if(!ready)return
  const a=document.createElement('a')
- const json=JSON.stringify({version:2,rows,rules,last,cats:groups,goals})
+ const json=JSON.stringify({version:2,rows,rules,last,cats:groups,goals,catColors})
  a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
  a.download='meubolso-backup-'+today()+'.json'
  a.click()
+ recordBackupDate('.backup')
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 function validBackup(b){
@@ -781,8 +888,10 @@ function validBackup(b){
  const id=x=>typeof x==='string'&&x.trim().length>0
  if(!object(b)||![1,2].includes(b.version))return false
  const cats=b.version===1?defaults:b.cats
- if(!validCats(cats)||!validGoals('goals' in b?b.goals:{},cats))return false
- const category=(k,c)=>(k==='in'||k==='out')&&cats[k].includes(c)
+ if(!validCats(cats)||('catColors' in b&&!validColors(b.catColors,cats)))return false
+ const complete=withOthers(cats)
+ if(!validGoals('goals' in b?b.goals:{},complete))return false
+ const category=(k,c)=>(k==='in'||k==='out')&&complete[k].includes(c)
  const fields=r=>object(r)&&category(r.kind,r.cat)&&typeof r.name==='string'&&
   Number.isSafeInteger(r.value)&&r.value>0
  if(!Array.isArray(b.rows)||!Array.isArray(b.rules)||!object(b.last))return false
@@ -829,7 +938,8 @@ $('jsonFile').onchange=async e=>{
   return
  }
  if(!confirm('O backup contém '+b.rows.length+' lançamento(s) e '+b.rules.length+' regra(s). Substituir TODOS os dados atuais por este backup?'))return
- if(save(b.rows,b.rules,b.last,b.version===1?defaults:b.cats,b.goals||{})){
+ const cats=withOthers(b.version===1?defaults:b.cats)
+ if(save(b.rows,b.rules,b.last,cats,b.goals||{},completeColors(cats,b.catColors))){
   refreshCategories()
   $('goalsPanel').open=Object.keys(goals).length>0
   clearUndo()
