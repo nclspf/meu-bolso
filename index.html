@@ -71,6 +71,10 @@ dialog{max-height:92dvh;overflow:auto}
  .toggle button{padding:6px 8px;font-size:13px}#quick{min-width:102px;padding:8px}
  .row{flex-wrap:wrap}#quickBox h2{font-size:16px}#details{padding:4px}
 }
+footer.row,.files{display:flex;flex-wrap:wrap;gap:8px}
+.files button{flex:auto;padding:9px 10px}
+#notice{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:6px;background:var(--bg);border-radius:12px;color:var(--soft)}
+#undo{color:var(--green)}
 </style>
 <main>
 <header><strong><span class="logo">↗</span>MeuBolso</strong><button id="theme">☾ Escuro</button></header>
@@ -91,7 +95,13 @@ dialog{max-height:92dvh;overflow:auto}
 </section>
 <section style="margin-top:18px"><div class="row"><h2>Lançamentos</h2><button class="primary" id="add">＋ Novo lançamento</button></div><div id="list"></div></section>
 <details><summary>Recorrentes</summary><div id="rules"></div><button id="newRule" style="margin:14px 0">＋ Nova regra</button></details>
-<footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><button id="backup">Exportar CSV</button></footer>
+<div id="notice" role="status" hidden><span id="removed"></span><button id="undo">Desfazer</button></div>
+<footer class="row"><span id="status" role="status">Dados salvos apenas neste navegador.</span><div class="files">
+<button id="backup">Exportar CSV</button>
+<button id="exportJson">Exportar backup</button>
+<button id="importJson">Importar backup</button>
+<input hidden type="file" id="jsonFile" accept=".json,application/json" aria-label="Arquivo de backup JSON">
+</div></footer>
 </main>
 <dialog id="modal" aria-labelledby="title"><form id="entry">
 <div class="row"><h2 id="title">Novo lançamento</h2><button type="button" id="close" aria-label="Fechar">×</button></div>
@@ -129,14 +139,14 @@ try{
  ready=true
 }catch{
  $('status').textContent='Não foi possível ler os dados. A gravação está bloqueada para proteger o histórico.'
- for(const id of ['add','quick','details','newRule'])$(id).disabled=true
+ for(const id of ['add','quick','details','newRule','exportJson','importJson'])$(id).disabled=true
 }
 function theme(){
  document.documentElement.classList.toggle('dark',dark)
  $('theme').textContent=dark?'☀ Claro':'☾ Escuro'
 }
 theme()
-$('theme').onclick=()=>{dark=!dark;theme();try{localStorage.setItem(key+'.dark',dark)}catch{}}
+$('theme').onclick=()=>{dark=!dark;theme();if(!ready)return;try{localStorage.setItem(key+'.dark',dark)}catch{}}
 // Grava tudo de uma vez, inclusive as exclusões avulsas e a última categoria.
 function save(data,nextRules=rules,recent=last){
  if(!ready)return false
@@ -166,10 +176,48 @@ function generate(){
  const missing=rules.filter(r=>r.start<=month&&!existing.has(r.id)&&!r.skip.includes(month))
  if(missing.length)save([...rows,...missing.map(r=>occurrence(r,month))])
 }
-function removeEntry(r){
- if(!confirm('Excluir '+(r.name||r.cat)+(r.rule?' apenas neste mês':'')+'?'))return
+const notice=$('notice'),undo=$('undo'),removed=$('removed')
+let deleted=null,undoTimer
+function clearUndo(){
+ clearTimeout(undoTimer)
+ deleted=null
+ notice.hidden=true
+}
+function offerUndo(box,item,index,record){
+ clearUndo()
+ deleted={box,position:[...box.children].indexOf(item),index,record,expires:Date.now()+6000}
+ draw()
+ undo.focus({preventScroll:true})
+ undoTimer=setTimeout(clearUndo,6000)
+}
+function showUndo(){
+ if(!deleted)return
+ const {box,position,record}=deleted
+ box.insertBefore(notice,box.children[position]||null)
+ notice.hidden=false
+ removed.textContent=box===$('rules')?'Regra excluída ·':record.rule?'Excluído só neste mês ·':'Excluído ·'
+}
+undo.onclick=()=>{
+ if(!deleted||Date.now()>=deleted.expires){clearUndo();return}
+ const {box,index,record}=deleted
+ const data=rows.slice(),next=rules.slice()
+ if(box===$('rules'))next.splice(index,0,record)
+ else{
+  data.splice(index,0,record)
+  const i=next.findIndex(x=>x.id===record.rule)
+  if(i>=0)next[i]={...next[i],skip:next[i].skip.filter(m=>m!==record.cycle)}
+ }
+ if(!save(data,next)){
+  removed.textContent='Não foi possível desfazer.'
+  return
+ }
+ clearUndo()
+ draw()
+}
+function removeEntry(r,item){
+ const record=rows[r.i]
  const next=rules.map(x=>x.id===r.rule?{...x,skip:[...x.skip,r.cycle]}:x)
- if(save(rows.filter((_,i)=>i!==r.i),next))draw()
+ if(save(rows.filter((_,i)=>i!==r.i),next))offerUndo($('list'),item,r.i,record)
 }
 function showRules(){
  const box=$('rules')
@@ -184,7 +232,8 @@ function showRules(){
   const change=element('button','Editar'),remove=element('button','Excluir')
   change.onclick=()=>openEntry(-1,'rule',rule)
   remove.onclick=()=>{
-   if(confirm('Excluir a regra e manter os lançamentos já gerados?')&&save(rows,rules.filter(x=>x.id!==rule.id)))draw()
+   const index=rules.indexOf(rule)
+   if(save(rows,rules.filter(x=>x.id!==rule.id)))offerUndo(box,item,index,rule)
   }
   item.append(info,value,change,remove)
   box.append(item)
@@ -203,8 +252,8 @@ function element(tag,text){
  el.textContent=text
  return el
 }
-function draw(){
- generate()
+function draw(auto=true){
+ if(auto)generate()
  showRules()
  chips()
  const date=new Date(month+'-01T12:00:00')
@@ -236,11 +285,12 @@ function draw(){
   value.className=r.kind
   const change=element('button','Editar'),remove=element('button','Excluir')
   change.onclick=()=>openEntry(r.i)
-  remove.onclick=()=>removeEntry(r)
+  remove.onclick=()=>removeEntry(r,item)
   item.append(info,value,change,remove)
   list.append(item)
  })
  if(!list.children.length)list.append(element('p','Nenhum lançamento neste mês. Comece com uma receita ou despesa.'))
+ showUndo()
 }
 function move(n){
  const d=new Date(month+'-01T12:00:00')
@@ -287,8 +337,9 @@ function feedback(text,error=false){
 }
 function hint(){
  const {suggestion}=parseQuick()
+ const enter=suggestion||last[kind]
  for(const chip of $('chips').children)chip.classList.toggle('suggest',chip.textContent===suggestion)
- feedback((suggestion?'Sugestão: '+suggestion+'. ':'')+'Toque para salvar hoje.'+(last[kind]?' Enter usa '+last[kind]+'.':''))
+ feedback((suggestion?'Sugestão: '+suggestion+'. ':'')+'Toque para salvar hoje.'+(enter?' Enter usa '+enter+'.':''))
 }
 function chips(){
  const count={}
@@ -319,7 +370,7 @@ function finishQuick(date){
 }
 quick.oninput=hint
 quick.onkeydown=e=>{
- if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();launch(last[kind]||parseQuick().suggestion)}
+ if(e.key==='Enter'&&!e.isComposing&&!e.repeat){e.preventDefault();launch(parseQuick().suggestion||last[kind])}
 }
 for(const type of ['in','out'])$(type).onclick=()=>{
  kind=type
@@ -393,6 +444,66 @@ $('entry').onsubmit=e=>{
  if($('repeat').checked&&start>current){
   $('rules').parentElement.open=true
   feedback('Regra salva. O lançamento aparecerá no mês de início.')
+ }
+}
+$('exportJson').onclick=()=>{
+ if(!ready)return
+ const a=document.createElement('a')
+ const json=JSON.stringify({version:1,rows,rules,last})
+ a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
+ a.download='meubolso-backup-'+today()+'.json'
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+function validBackup(b){
+ const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
+ const validMonth=m=>typeof m==='string'&&/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(m)
+ const validDate=d=>typeof d==='string'&&d.length===10&&validMonth(d.slice(0,7))&&
+  /^-\d\d$/.test(d.slice(7))&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().startsWith(d)
+ const id=x=>typeof x==='string'&&x.trim().length>0
+ const category=(k,c)=>(k==='in'||k==='out')&&groups[k].includes(c)
+ const fields=r=>object(r)&&category(r.kind,r.cat)&&typeof r.name==='string'&&
+  Number.isSafeInteger(r.value)&&r.value>0
+ if(!object(b)||b.version!==1||!Array.isArray(b.rows)||!Array.isArray(b.rules)||!object(b.last))return false
+ if(!Object.entries(b.last).every(([k,c])=>category(k,c)))return false
+ const ids=new Set(),cycles=new Set()
+ for(const rule of b.rules){
+  if(!fields(rule)||!id(rule.id)||ids.has(rule.id)||!validMonth(rule.start)||
+   !Number.isInteger(rule.day)||rule.day<1||rule.day>31||
+   !Array.isArray(rule.skip)||!rule.skip.every(validMonth))return false
+  ids.add(rule.id)
+  for(const m of rule.skip)cycles.add(rule.id+':'+m)
+ }
+ for(const r of b.rows){
+  if(!fields(r)||!validDate(r.date))return false
+  if('rule' in r||'cycle' in r||'custom' in r){
+   // Uma ocorrência pode sobreviver à exclusão de sua regra.
+   if(!id(r.rule)||!validMonth(r.cycle)||('custom' in r&&typeof r.custom!=='boolean'))return false
+   const occurrenceId=r.rule+':'+r.cycle
+   if(cycles.has(occurrenceId))return false
+   cycles.add(occurrenceId)
+  }
+ }
+ return true
+}
+$('importJson').onclick=()=>{if(ready)$('jsonFile').click()}
+$('jsonFile').onchange=async e=>{
+ const file=e.target.files[0]
+ e.target.value=''
+ if(!file||!ready)return
+ let b
+ try{
+  b=JSON.parse(await file.text())
+  if(!validBackup(b))throw Error()
+ }catch{
+  alert('Backup inválido. Escolha um JSON exportado pelo MeuBolso com valores, datas e regras válidos. Nenhum dado foi alterado.')
+  return
+ }
+ if(!confirm('O backup contém '+b.rows.length+' lançamento(s) e '+b.rules.length+' regra(s). Substituir TODOS os dados atuais por este backup?'))return
+ if(save(b.rows,b.rules,b.last)){
+  clearUndo()
+  draw(false)
+  $('status').textContent='Backup importado. Dados salvos apenas neste navegador.'
  }
 }
 $('backup').onclick=()=>{
