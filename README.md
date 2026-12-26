@@ -6,9 +6,9 @@ Controle mensal de receitas e despesas em reais. Feito com HTML, CSS e JavaScrip
 
 1. Se baixou o ZIP, escolha **Extrair tudo**. Guarde a pasta em um lugar fixo.
 2. Abra **index.html** com dois cliques em um navegador atualizado, fora do modo privado.
-3. Clique em **Novo lançamento**. Selecione **Receita**, escreva Salário, digite 3000 e escolha a categoria Salário. Confira a data e salve.
-4. Cadastre uma **Despesa** chamada Mercado, no valor de 250,50, em Alimentação no mesmo mês.
-5. Confira o saldo de R$ 2.749,50 e o gráfico. Recarregue a página para conferir a gravação. Exclua os exemplos antes de usar valores reais.
+3. Clique em **Novo lançamento**. Selecione **Receita**, escreva Salário, digite valor desejado e escolha a categoria Salário. Confira a data e salve.
+4. Cadastre uma **Despesa** escolhendo a categoria desejado, no valor desejado.
+5. Confira seu saldo e o gráfico. Recarregue a página para conferir a gravação.
 
 Use as setas para navegar entre meses. O saldo considera apenas o mês selecionado, sem acumular meses anteriores. Editar permite corrigir a data e mover um lançamento para outro mês. O botão no topo alterna o tema.
 
