@@ -1,8 +1,8 @@
-# MeuBolso 1.6
+# MeuBolso 1.7
 
 Registre receitas e despesas em reais, acompanhe o saldo de cada mês e veja no gráfico quanto gastou por categoria. O MeuBolso funciona offline em um único arquivo HTML.
 
-[Baixar o MeuBolso 1.6 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.6.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.6)
+[Baixar o MeuBolso 1.7 em ZIP](https://github.com/nclspf/meu-bolso/archive/refs/tags/v1.7.zip) · [Ver novidades da versão](https://github.com/nclspf/meu-bolso/releases/tag/v1.7)
 
 ## Como abrir
 
@@ -22,6 +22,8 @@ Em **Lançamento rápido**, digite o valor e toque na categoria. **O toque já s
 | Uma corrida de R$ 18,00 | Em **Despesa**, digite `uber 18` e pressione **Enter**. A sugestão será **Transporte**. |
 | Um salário | Selecione **Receita**, digite o valor recebido e toque em **Salário**. |
 | Um gasto de outro dia | Digite o valor, abra **+ detalhes**, ajuste a data e confira a categoria antes de salvar. |
+
+**Onde estão as outras categorias?** Com até oito categorias do tipo selecionado, todas aparecem como botões. A partir de nove, aparecem sete botões e o menu **Mais…**. A última categoria usada fica em destaque. Escolher uma opção no menu salva o lançamento na hora.
 
 **Como o Enter escolhe a categoria?** Primeiro, usa a sugestão do texto. Sem sugestão, usa a última categoria do tipo selecionado. Se não houver nenhuma das duas, o app pede que você escolha uma categoria. Para ignorar uma sugestão, toque diretamente na categoria desejada.
 
@@ -62,12 +64,20 @@ Com uma meta de R$ 800 em Alimentação, por exemplo, R$ 640 gastos representam 
 
 ## Categorias personalizadas
 
-Em **Categorias**, escolha o tipo e selecione **Nova categoria** ou um nome existente. Renomear atualiza o histórico, as regras e a meta. Excluir uma categoria transfere seus lançamentos e regras para **Outros** e remove sua meta.
+Em **Categorias**, escolha **Despesas** ou **Receitas**.
+
+- **Criar** — selecione **Nova categoria**, digite um nome com até 24 caracteres e toque em **Adicionar**. Nomes antigos mais longos continuam válidos até você renomeá-los.
+- **Renomear** — selecione a categoria, altere o nome e toque em **Renomear**. O histórico, as regras e a meta acompanham a mudança.
+- **Excluir** — se a categoria estiver em uso, confira quantos lançamentos e regras passarão para **Outros** e se alguma meta será removida. Cancele para manter tudo como está. Categorias sem uso são excluídas imediatamente.
+
+**Outros** é uma categoria padrão de despesas e receitas. Ela não pode ser renomeada nem excluída. Se faltar em um backup antigo, o app a recria automaticamente.
+
+A bolinha ao lado da categoria de despesa mostra sua cor no gráfico. Renomear ou excluir uma categoria preserva as cores das demais. Depois de usar as 12 cores da paleta, o app reutiliza a menos frequente.
 
 ## Como corrigir ou desfazer
 
 - Use **Editar** para ajustar um lançamento. Se mudar o mês da data, o lançamento passa para a lista daquele mês.
-- **Excluir** remove o item imediatamente. Você tem cerca de **6 segundos** para tocar em **Desfazer**. Se excluir dois itens em sequência, só poderá desfazer a última exclusão.
+- Na lista de lançamentos ou de regras recorrentes, **Excluir** remove o item imediatamente. Você tem cerca de **6 segundos** para tocar em **Desfazer**. Se excluir dois itens em sequência, só poderá desfazer a última exclusão.
 
 ## Como repetir um lançamento todo mês
 
@@ -84,13 +94,24 @@ Os dados ficam no navegador, sem sincronização automática. Limpar os dados do
 
 | Botão no rodapé | Quando usar |
 | --- | --- |
-| **Exportar backup** | Para guardar um arquivo JSON com lançamentos, regras, categorias, metas e últimas categorias usadas. |
+| **Exportar backup** | Para guardar um arquivo JSON com lançamentos, regras, categorias, cores, metas e últimas categorias usadas. |
 | **Importar backup** | Para restaurar o JSON neste aparelho ou levar os dados para outro. |
 | **Exportar CSV** | Para consultar os lançamentos de todos os meses em uma planilha. O MeuBolso não importa CSV. |
 
-O MeuBolso 1.6 preserva as parcelas no backup JSON de formato 2 e aceita backups antigos dos formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
+### Quando fazer backup
 
-Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.6 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
+O rodapé mostra a data da última exportação JSON neste navegador. Se houver lançamentos ou regras, o app exibe um lembrete quando você ainda não fez backup ou quando passaram pelo menos 30 dias desde a última exportação.
+
+- **Exportar agora** baixa o arquivo JSON e atualiza a data no rodapé.
+- **Depois** adia o lembrete por sete dias.
+
+Exportar CSV ou importar um backup não altera essa data. A data e o adiamento ficam apenas no navegador de origem.
+
+### Como restaurar ou trocar de aparelho
+
+O MeuBolso 1.7 preserva as parcelas e as cores das categorias no backup JSON de formato 2 e aceita backups antigos dos formatos 1 e 2. Restaurar um backup sem metas deixa a lista de metas vazia.
+
+Para trocar de aparelho, exporte o backup na origem, transfira o arquivo JSON de forma privada e abra o MeuBolso 1.7 no destino. Toque em **Importar backup**, escolha o JSON e confira as quantidades de lançamentos e regras.
 
 **Ao confirmar, o backup substitui todos os dados do destino.** Se quiser preservar o que já está lá, exporte outro backup antes de importar. Arquivos inválidos são recusados sem alterar o histórico. Guarde os arquivos financeiros em local privado, fora do GitHub.
 
